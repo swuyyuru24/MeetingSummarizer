@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}New meeting · Notetaker{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>New meeting</h1>
+</div>
+
+<div class="upload-grid">
+  <section class="card">
+    <h2>Paste a transcript</h2>
+    <p class="muted">Already have a transcript? Paste it and get notes in seconds.</p>
+    <form method="post" action="{{ url_for('main.upload') }}">
+      {{ transcript_form.hidden_tag() }}
+      <input type="hidden" name="form_type" value="transcript">
+      <label>{{ transcript_form.title.label }}</label>
+      {{ transcript_form.title(class="input", placeholder="e.g. Q3 Planning Sync") }}
+      <label>{{ transcript_form.transcript.label }}</label>
+      {{ transcript_form.transcript(class="input textarea", rows="12",
+          placeholder="Alex: Let's review the roadmap...\nJordan: Sounds good...") }}
+      {% for err in transcript_form.transcript.errors %}
+        <span class="field-error">{{ err }}</span>
+      {% endfor %}
+      <button class="btn btn-primary" type="submit">Generate notes</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Upload audio</h2>
+    <p class="muted">Upload a recording (mp3, m4a, wav…). We transcribe it with
+       Whisper, then write the notes.</p>
+    <form method="post" action="{{ url_for('main.upload') }}" enctype="multipart/form-data">
+      {{ audio_form.hidden_tag() }}
+      <input type="hidden" name="form_type" value="audio">
+      <label>{{ audio_form.title.label }}</label>
+      {{ audio_form.title(class="input", placeholder="e.g. Customer call — Acme") }}
+      <label>{{ audio_form.audio.label }}</label>
+      {{ audio_form.audio(class="input") }}
+      {% for err in audio_form.audio.errors %}
+        <span class="field-error">{{ err }}</span>
+      {% endfor %}
+      <button class="btn btn-primary" type="submit">Transcribe & summarize</button>
+    </form>
+    <p class="hint">
+      💡 Live meeting auto-join (the Fireflies bot) isn't included — upload the
+      recording instead.
+    </p>
+  </section>
+</div>
+{% endblock %}

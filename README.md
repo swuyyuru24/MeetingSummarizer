@@ -1,141 +1,109 @@
-# MeetingSummarizer
+# Notetaker
 
-AI-powered meeting summarizer that transcribes audio, extracts structured insights, and tracks action items across meetings.
+AI-powered meeting notetaker, Fireflies-style. Upload a recording or paste a
+transcript and get a clean, structured, searchable record of the conversation:
+summary, action items, decisions, topics, follow-ups, speaker talk-time, and a
+"chat with this meeting" Q&A.
 
-## What It Does
+## What it does
 
-Upload a meeting recording or paste a transcript — the app transcribes it, runs an LLM agent loop to extract structured data, and gives you:
+- **Paste a transcript** or **upload audio** (mp3/m4a/wav/…). Audio is
+  transcribed with OpenAI Whisper.
+- An **Anthropic Claude** call (forced tool use) extracts structured notes into
+  an exact schema — no brittle JSON parsing.
+- Processing runs **asynchronously** (Celery + Redis) so the upload returns
+  instantly; the meeting page live-refreshes through
+  `queued → transcribing → extracting → done`.
+- **Ask this meeting** — a Q&A box answers questions using the transcript as
+  context.
+- **Search** across every meeting's title, summary, and transcript.
 
-- **Summary** — concise overview of what was discussed
-- **Action Items** — who needs to do what, with deadlines
-- **Decisions** — what was decided and by whom
-- **Key Topics** — main themes discussed
-- **Follow-ups** — unresolved questions and next steps
-- **Speaker Attribution** — who said what
+## Tech stack
 
-## Architecture
+| Layer          | Tech                                  |
+|----------------|---------------------------------------|
+| Web app        | Flask + Jinja templates (server-rendered) |
+| Database       | PostgreSQL via SQLAlchemy 2.0         |
+| Async queue    | Celery + Redis                        |
+| Transcription  | OpenAI Whisper API                    |
+| Extraction/Q&A | Anthropic Claude (tool use)           |
 
-```
-Audio Upload → Whisper API (transcription)
-                    ↓
-              Redis + Celery (async queue)
-                    ↓
-              LLM Agent Loop (Claude/OpenAI)
-              ├── Extract summary
-              ├── Identify speakers
-              ├── Extract action items
-              ├── Flag decisions
-              └── Detect follow-ups
-                    ↓
-              PostgreSQL (structured storage)
-                    ↓
-              React Frontend (browse/search)
-```
+Requires **Python 3.10+** (the models use PEP 604 `X | None` annotations).
 
-## Tech Stack
-
-| Layer | Tech |
-|-------|------|
-| Backend | Python, FastAPI |
-| Database | PostgreSQL |
-| Queue | Redis + Celery |
-| Transcription | OpenAI Whisper API |
-| AI/Agent | Claude API (Anthropic) |
-| Frontend | React, Vite |
-| Infra | Docker, docker-compose |
-
-## Project Structure
+## Project structure
 
 ```
-MeetingSummarizer/
-├── backend/
-│   ├── app/
-│   │   ├── main.py              # FastAPI app
-│   │   ├── models.py            # SQLAlchemy models
-│   │   ├── schemas.py           # Pydantic schemas
-│   │   ├── routes/
-│   │   │   ├── meetings.py      # Meeting CRUD + upload
-│   │   │   └── search.py        # Search across meetings
-│   │   ├── services/
-│   │   │   ├── transcription.py # Whisper API integration
-│   │   │   ├── agent.py         # LLM agent loop
-│   │   │   └── processor.py     # Orchestrates pipeline
-│   │   ├── tasks.py             # Celery async tasks
-│   │   └── config.py            # Settings
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── pages/
-│   │   │   ├── Upload.jsx       # Upload audio/transcript
-│   │   │   ├── MeetingList.jsx  # Browse all meetings
-│   │   │   ├── MeetingDetail.jsx# View summary + action items
-│   │   │   └── Search.jsx       # Search across meetings
-│   │   └── App.jsx
-│   ├── package.json
-│   └── Dockerfile
-├── docker-compose.yml
-└── README.md
+app/
+├── __init__.py            # Flask application factory
+├── config.py              # Pydantic settings (env-driven)
+├── database.py            # SQLAlchemy engine + session_scope()
+├── models.py              # Meeting + child tables
+├── forms.py               # WTForms (transcript / audio / ask)
+├── routes.py              # All views (notebook, upload, detail, ask, search)
+├── celery_app.py          # Celery instance
+├── tasks.py               # Background processing task + enqueue()
+├── services/
+│   ├── transcription.py   # Whisper integration
+│   ├── agent.py           # Claude extraction + Q&A
+│   └── processor.py       # Orchestrates the pipeline
+├── static/styles.css      # UI styles
+└── templates/             # base, notebook, upload, meeting_detail, search
+wsgi.py                    # Entry point (flask run / gunicorn)
 ```
 
-## Database Schema
-
-```sql
--- Core meeting record
-meetings (id, title, date, duration, status, raw_transcript, summary, created_at)
-
--- Extracted structured data
-action_items (id, meeting_id, assignee, description, deadline, status)
-decisions (id, meeting_id, description, decided_by)
-topics (id, meeting_id, name, summary)
-follow_ups (id, meeting_id, description, owner)
-participants (id, meeting_id, name, speaking_time)
-```
-
-## API Endpoints
-
-```
-POST   /api/meetings/upload      # Upload audio file
-POST   /api/meetings/transcript  # Paste raw transcript
-GET    /api/meetings             # List all meetings
-GET    /api/meetings/:id         # Get meeting with all extracted data
-GET    /api/meetings/:id/status  # Poll processing status
-GET    /api/search?q=            # Search across meetings
-PATCH  /api/action-items/:id     # Update action item status
-```
-
-## Implementation Plan
-
-### Phase 1 — MVP (Week 1)
-- [ ] FastAPI backend with meeting upload endpoint
-- [ ] Whisper API integration for audio transcription
-- [ ] LLM agent loop for structured extraction
-- [ ] PostgreSQL models and storage
-- [ ] Celery + Redis async processing pipeline
-- [ ] Basic React frontend: upload, list, detail views
-- [ ] Docker setup
-
-### Phase 2 — Polish (Week 2)
-- [ ] Search across meetings (full-text search)
-- [ ] Action item tracking (mark complete/pending)
-- [ ] Speaker diarization improvements
-- [ ] Cross-meeting context ("what did we decide about X?")
-- [ ] Email/webhook delivery of summaries
-- [ ] Deploy to Render/Railway
-
-## Running Locally
+## Running locally
 
 ```bash
-docker-compose up --build
-# Backend: http://localhost:8000
-# Frontend: http://localhost:3000
+python3.10 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # then fill in ANTHROPIC_API_KEY (+ OPENAI_API_KEY for audio)
 ```
 
-## Environment Variables
+**Fastest path (no Redis/Postgres):** process inline and use SQLite.
 
+```bash
+export SYNC_PROCESSING=true
+export DATABASE_URL="sqlite:////tmp/meetings.db"
+flask --app wsgi run --debug
+# open http://localhost:5000
 ```
-OPENAI_API_KEY=         # For Whisper transcription
-ANTHROPIC_API_KEY=      # For Claude agent loop
-DATABASE_URL=           # PostgreSQL connection
-REDIS_URL=              # Redis for Celery
+
+**Full setup (async):** point `DATABASE_URL` at Postgres and `REDIS_URL` at
+Redis, then run the web app and a Celery worker in separate terminals:
+
+```bash
+flask --app wsgi run --debug
+celery -A app.celery_app.celery worker --loglevel=info
 ```
+
+## Configuration
+
+All settings come from environment variables (see `.env.example`):
+
+| Var | Purpose |
+|-----|---------|
+| `ANTHROPIC_API_KEY` | Required — note extraction & Q&A |
+| `OPENAI_API_KEY`    | Required only for audio uploads (Whisper) |
+| `ANTHROPIC_MODEL`   | Default `claude-haiku-4-5`; use `claude-sonnet-4-6` / `claude-opus-4-8` for higher quality |
+| `DATABASE_URL`      | Postgres (or SQLite for local dev) |
+| `REDIS_URL`         | Celery broker/result backend |
+| `SYNC_PROCESSING`   | `true` to process inline without Celery |
+
+## Routes
+
+| Route | Description |
+|-------|-------------|
+| `GET /notebook` | All meetings, newest first |
+| `GET/POST /upload` | Paste a transcript or upload audio |
+| `GET /meetings/<id>` | Meeting notes (live-refreshes while processing) |
+| `POST /meetings/<id>/ask` | Ask a question about the meeting |
+| `POST /meetings/<id>/delete` | Delete a meeting |
+| `POST /action-items/<id>/toggle` | Mark an action item done/pending |
+| `GET /search?q=` | Search across all meetings |
+
+## Not included
+
+Live meeting auto-join (the "bot joins your Zoom/Meet call" feature) is **not**
+implemented — upload the recording instead. The capture point would plug into
+`services/transcription.py`, feeding recorded audio to the same `transcribe()`
+function the upload path already uses.

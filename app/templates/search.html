@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Search · Notetaker{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Search</h1>
+</div>
+
+<form class="search-bar" action="{{ url_for('main.search') }}" method="get">
+  <input class="input" type="search" name="q" value="{{ q }}"
+         placeholder="Search titles, summaries, and transcripts…" autofocus>
+</form>
+
+{% if q %}
+  <p class="search-summary">
+    {{ results|length }} result{{ '' if results|length == 1 else 's' }} for
+    <strong>“{{ q }}”</strong>
+  </p>
+  {% if results %}
+    <ul class="meeting-list">
+      {% for m in results %}
+        <li class="meeting-card">
+          <div class="meeting-card-main">
+            <a class="meeting-title" href="{{ url_for('main.meeting_detail', meeting_id=m.id) }}">
+              {{ m.title }}
+            </a>
+            <p class="meeting-snippet">{{ (m.summary or 'Processing…')|truncate(180) }}</p>
+            <div class="meeting-meta">
+              <span>{{ m.created_at.strftime('%b %d, %Y %H:%M') if m.created_at else '' }}</span>
+              <span>· {{ m.action_items|length }} action items</span>
+            </div>
+          </div>
+          <span class="badge badge-{{ m.status }}">{{ m.status }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="empty">
+      <p>No meetings match “{{ q }}”.</p>
+    </div>
+  {% endif %}
+{% else %}
+  <div class="empty">
+    <p>Type a query to search across all your meetings.</p>
+  </div>
+{% endif %}
+{% endblock %}

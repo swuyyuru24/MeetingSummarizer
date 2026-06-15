@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Notebook · Notetaker{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Notebook</h1>
+  <a class="btn btn-primary" href="{{ url_for('main.upload') }}">+ New meeting</a>
+</div>
+
+{% if not meetings %}
+  <div class="empty">
+    <p>No meetings yet.</p>
+    <p>Upload a recording or paste a transcript to get AI notes, action items,
+       and a searchable record of the conversation.</p>
+    <a class="btn btn-primary" href="{{ url_for('main.upload') }}">Add your first meeting</a>
+  </div>
+{% else %}
+  <ul class="meeting-list">
+    {% for m in meetings %}
+      <li class="meeting-card">
+        <div class="meeting-card-main">
+          <a class="meeting-title" href="{{ url_for('main.meeting_detail', meeting_id=m.id) }}">
+            {{ m.title }}
+          </a>
+          <p class="meeting-snippet">
+            {{ (m.summary or 'Processing…')|truncate(180) }}
+          </p>
+          <div class="meeting-meta">
+            <span>{{ m.created_at.strftime('%b %d, %Y %H:%M') if m.created_at else '' }}</span>
+            <span>· {{ m.action_items|length }} action items</span>
+            <span>· {{ m.decisions|length }} decisions</span>
+          </div>
+        </div>
+        <span class="badge badge-{{ m.status }}">{{ m.status }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}

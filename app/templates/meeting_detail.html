@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}{{ meeting.title }} · Notetaker{% endblock %}
+
+{% block head %}
+  {# Auto-refresh while the meeting is still being processed. #}
+  {% if is_active %}<meta http-equiv="refresh" content="3">{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('main.notebook') }}">← Notebook</a>
+    <h1>{{ meeting.title }}</h1>
+    <div class="meeting-meta">
+      <span>{{ meeting.created_at.strftime('%b %d, %Y %H:%M') if meeting.created_at else '' }}</span>
+      <span class="badge badge-{{ meeting.status }}">{{ meeting.status }}</span>
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('main.delete_meeting', meeting_id=meeting.id) }}"
+        onsubmit="return confirm('Delete this meeting?');">
+    <button class="btn btn-danger" type="submit">Delete</button>
+  </form>
+</div>
+
+{% if is_active %}
+  <div class="processing">
+    <div class="spinner"></div>
+    <p><strong>{{ meeting.status|capitalize }}…</strong> This page refreshes automatically.</p>
+  </div>
+{% elif meeting.status == 'failed' %}
+  <div class="flash flash-error">
+    Processing failed: {{ meeting.error or 'unknown error' }}
+  </div>
+{% else %}
+
+  <div class="detail-grid">
+    <div class="detail-main">
+      <section class="card">
+        <h2>Summary</h2>
+        <p>{{ meeting.summary or 'No summary.' }}</p>
+      </section>
+
+      <section class="card">
+        <h2>✅ Action items</h2>
+        {% if meeting.action_items %}
+          <ul class="action-list">
+            {% for item in meeting.action_items %}
+              <li class="action {{ 'done' if item.status == 'done' else '' }}">
+                <form method="post" action="{{ url_for('main.toggle_action_item', item_id=item.id) }}">
+                  <button type="submit" class="check" title="Toggle done">
+                    {{ '☑' if item.status == 'done' else '☐' }}
+                  </button>
+                </form>
+                <div>
+                  <span class="action-desc">{{ item.description }}</span>
+                  <span class="action-meta">
+                    {% if item.assignee %}👤 {{ item.assignee }}{% endif %}
+                    {% if item.deadline %} · 📅 {{ item.deadline }}{% endif %}
+                  </span>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}<p class="muted">No action items.</p>{% endif %}
+      </section>
+
+      <section class="card">
+        <h2>🧭 Decisions</h2>
+        {% if meeting.decisions %}
+          <ul class="plain-list">
+            {% for d in meeting.decisions %}
+              <li>{{ d.description }}{% if d.decided_by %} <span class="action-meta">— {{ d.decided_by }}</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+        {% else %}<p class="muted">No decisions recorded.</p>{% endif %}
+      </section>
+
+      <section class="card">
+        <h2>🗂️ Topics</h2>
+        {% if meeting.topics %}
+          <ul class="plain-list">
+            {% for t in meeting.topics %}
+              <li><strong>{{ t.name }}</strong>{% if t.summary %} — {{ t.summary }}{% endif %}</li>
+            {% endfor %}
+          </ul>
+        {% else %}<p class="muted">No topics.</p>{% endif %}
+      </section>
+
+      <section class="card">
+        <h2>🔁 Follow-ups</h2>
+        {% if meeting.follow_ups %}
+          <ul class="plain-list">
+            {% for f in meeting.follow_ups %}
+              <li>{{ f.description }}{% if f.owner %} <span class="action-meta">— {{ f.owner }}</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+        {% else %}<p class="muted">No follow-ups.</p>{% endif %}
+      </section>
+
+      {% if meeting.raw_transcript %}
+      <section class="card">
+        <details>
+          <summary><strong>📄 Full transcript</strong></summary>
+          <pre class="transcript">{{ meeting.raw_transcript }}</pre>
+        </details>
+      </section>
+      {% endif %}
+    </div>
+
+    <aside class="detail-side">
+      <section class="card">
+        <h2>🗣️ Speakers</h2>
+        {% if meeting.participants %}
+          <ul class="speaker-list">
+            {% for p in meeting.participants %}
+              <li><span>{{ p.name }}</span>
+                  <span class="action-meta">{{ p.speaking_time or '' }}</span></li>
+            {% endfor %}
+          </ul>
+        {% else %}<p class="muted">No speakers detected.</p>{% endif %}
+      </section>
+
+      <section class="card ask-card">
+        <h2>💬 Ask this meeting</h2>
+        <p class="muted">Ask anything about the conversation.</p>
+        <form method="post" action="{{ url_for('main.ask', meeting_id=meeting.id) }}">
+          {{ ask_form.hidden_tag() }}
+          {{ ask_form.question(class="input", placeholder="What did we decide about pricing?") }}
+          <button class="btn btn-primary" type="submit">Ask</button>
+        </form>
+        {% if question %}
+          <div class="qa">
+            <p class="qa-q">{{ question }}</p>
+            <p class="qa-a">{{ answer }}</p>
+          </div>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+{% endif %}
+{% endblock %}
